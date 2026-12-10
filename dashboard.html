@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Review • Kendaraan TN Baluran</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --forest:#0b3b2c; --forest2:#135a43; --leaf:#1f7a57;
+  --sand:#f6f3ea; --ink:#12302a; --muted:#6b7f77; --line:#e3e9e5;
+  --sky:#2b6cb0; --amber:#e09a2a; --rose:#b8432f;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;color:var(--ink);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  background:
+    radial-gradient(1100px 480px at 0% -10%,#d6e8dc 0%,transparent 60%),
+    radial-gradient(900px 420px at 110% 0%,#f2e4bf 0%,transparent 55%),
+    var(--sand);
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.card{
+  background:#fff;border-radius:20px;padding:18px;margin-bottom:14px;
+  border:1px solid #ffffffcc;
+  box-shadow:0 1px 2px #0a2a1f0d,0 10px 28px -14px #0a2a1f2e;
+}
+.hero{
+  color:#fff;border:0;
+  background:linear-gradient(135deg,var(--forest) 0%,var(--forest2) 60%,var(--leaf) 100%);
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;
+}
+.hero h1{margin:0;font-size:20px;letter-spacing:.8px}
+.hero .sub{font-size:12px;opacity:.85;margin-top:4px;letter-spacing:.3px}
+.hero a{
+  color:#fff;text-decoration:none;font-size:13px;font-weight:600;
+  padding:9px 14px;border-radius:999px;background:#ffffff26;border:1px solid #ffffff40;
+}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.filters label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
+input[type=date]{
+  padding:10px 12px;font:inherit;font-size:14px;color:var(--ink);
+  border:1px solid #cfdcd5;border-radius:11px;background:#fff;
+}
+input[type=date]:focus{outline:none;border-color:var(--leaf);box-shadow:0 0 0 3px #1f7a5733}
+button{
+  appearance:none;border:0;cursor:pointer;font:inherit;font-size:13px;font-weight:700;
+  padding:10px 14px;border-radius:11px;color:var(--forest);background:#eef3f0;
+  transition:background .2s,transform .1s;
+}
+button:hover{background:#dfeae4}
+button:active{transform:scale(.97)}
+button.primary{background:linear-gradient(180deg,#2d9470,#1f7a57);color:#fff}
+button.primary:hover{filter:brightness(1.05);background:linear-gradient(180deg,#2d9470,#1f7a57)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.status{font-size:12px;color:var(--muted);margin-top:10px}
+
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.kpi{
+  background:var(--sand);border:1px solid var(--line);border-radius:16px;padding:14px;
+}
+.kpi .lbl{font-size:12px;font-weight:600;color:var(--muted)}
+.kpi .num{font-size:28px;font-weight:800;color:var(--forest);margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .hint{font-size:11px;color:var(--muted);margin-top:2px}
+.kpi.hi{background:linear-gradient(135deg,var(--forest),var(--leaf));border:0}
+.kpi.hi .lbl,.kpi.hi .hint{color:#cfe6da}
+.kpi.hi .num{color:#fff}
+
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.grid2b{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.section-title{
+  margin:0 0 12px;font-size:13px;font-weight:700;letter-spacing:1px;
+  text-transform:uppercase;color:var(--forest);display:flex;align-items:center;gap:10px;
+}
+.section-title small{margin-left:auto;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
+.chart{position:relative;height:280px}
+
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 12px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:#f1f6f3;color:var(--forest);font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#f8fbf9}
+tfoot td{font-weight:700;background:#f1f6f3;color:var(--forest)}
+.empty{color:var(--muted);font-style:italic;padding:22px!important}
+
+@media (max-width:900px){
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .grid2,.grid2b{grid-template-columns:1fr}
+}
+@media (max-width:480px){
+  .wrap{padding:10px}
+  .hero h1{font-size:17px}
+  .kpi .num{font-size:24px}
+  .chart{height:240px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="card hero">
+    <div>
+      <h1>DASHBOARD REVIEW KENDARAAN</h1>
+      <div class="sub">Taman Nasional Baluran</div>
+    </div>
+    <a href="index.html">← Kembali ke pencatatan</a>
+  </header>
+
+  <section class="card">
+    <div class="filters">
+      <label>Dari
+        <input type="date" id="dari">
+      </label>
+      <label>Sampai
+        <input type="date" id="sampai">
+      </label>
+      <button class="primary" onclick="muat()">Terapkan</button>
+    </div>
+    <div class="quick">
+      <button onclick="setRange('hari')">Hari ini</button>
+      <button onclick="setRange('7')">7 hari</button>
+      <button onclick="setRange('30')">30 hari</button>
+      <button onclick="setRange('bulan')">Bulan ini</button>
+    </div>
+    <div class="status" id="status">Memuat data…</div>
+  </section>
+
+  <section class="card">
+    <div class="kpis">
+      <div class="kpi hi"><div class="lbl">Total Masuk</div><div class="num" id="k-masuk">0</div><div class="hint">kendaraan</div></div>
+      <div class="kpi"><div class="lbl">Total Keluar</div><div class="num" id="k-keluar">0</div><div class="hint">kendaraan</div></div>
+      <div class="kpi"><div class="lbl">Mobil Masuk</div><div class="num" id="k-mobil">0</div><div class="hint">unit</div></div>
+      <div class="kpi"><div class="lbl">Motor Masuk</div><div class="num" id="k-motor">0</div><div class="hint">unit</div></div>
+      <div class="kpi"><div class="lbl">Jam Tersibuk</div><div class="num" id="k-puncak">—</div><div class="hint" id="k-rata">rata-rata 0 / hari</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="grid2">
+      <div>
+        <h2 class="section-title">Kendaraan Masuk per Hari <small>tumpuk mobil & motor</small></h2>
+        <div class="chart"><canvas id="cHari"></canvas></div>
+      </div>
+      <div>
+        <h2 class="section-title">Komposisi</h2>
+        <div class="chart"><canvas id="cKomp"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">Masuk & Keluar per Jam</h2>
+    <div class="chart"><canvas id="cJam"></canvas></div>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">
+      Rekap per Hari
+      <small><button onclick="unduhCSV()" style="padding:6px 11px;font-size:12px">⬇ Unduh CSV</button></small>
+    </h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tanggal</th><th>Mobil Masuk</th><th>Motor Masuk</th><th>Mobil Keluar</th><th>Motor Keluar</th><th>Total Masuk</th></tr></thead>
+        <tbody id="tbl"></tbody>
+        <tfoot id="tblFoot"></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <div style="text-align:center;color:var(--muted);font-size:11px;margin:6px 0 18px">
+    Data langsung dari Google Sheets · Sistem Pencatatan TN Baluran
+  </div>
+</div>
+
+<script>
+/* GANTI dengan URL Web App yang sama dengan index.html */
+const API_URL = 'GANTI_DENGAN_URL_WEB_APP';
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const idOf  = v => { const [y, m, d] = v.split('-'); return d + '/' + m + '/' + y; };
+const charts = {};
+let dataHari = [];
+
+const WARNA = {
+  mobil: '#2b6cb0', motor: '#e09a2a', keluar: '#1f7a57', grid: '#e3e9e5', teks: '#6b7f77'
+};
+
+function api(fn, args) {
+  const q = new URLSearchParams(Object.assign({ fn: fn }, args || {}));
+  return fetch(API_URL + '?' + q.toString(), { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(d => { if (d && d.error) throw new Error(d.error); return d; });
+}
+
+function setRange(k) {
+  const now = new Date();
+  let dari = new Date(now);
+  if (k === '7')     dari.setDate(now.getDate() - 6);
+  if (k === '30')    dari.setDate(now.getDate() - 29);
+  if (k === 'bulan') dari = new Date(now.getFullYear(), now.getMonth(), 1);
+  $('dari').value = isoOf(dari);
+  $('sampai').value = isoOf(now);
+  muat();
+}
+
+function muat() {
+  const dari = idOf($('dari').value), sampai = idOf($('sampai').value);
+  $('status').textContent = 'Memuat data…';
+  api('rentang', { dari, sampai })
+    .then(d => {
+      dataHari = d.hari;
+      render(d);
+      $('status').textContent = 'Periode ' + dari + ' s.d. ' + sampai + ' · diperbarui ' +
+        new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    })
+    .catch(err => {
+      console.error(err);
+      $('status').textContent = 'Gagal memuat data. Periksa koneksi atau URL API.';
+    });
+}
+
+function render(d) {
+  const H = d.hari, J = d.jam;
+  const sum = k => H.reduce((s, x) => s + x[k], 0);
+
+  const mM = sum('mobilMasuk'), tM = sum('motorMasuk');
+  const mK = sum('mobilKeluar'), tK = sum('motorKeluar');
+  const totMasuk = mM + tM, totKeluar = mK + tK;
+
+  const puncak = J.reduce((a, b) => (!a || b.masuk > a.masuk ? b : a), null);
+
+  $('k-masuk').textContent = totMasuk;
+  $('k-keluar').textContent = totKeluar;
+  $('k-mobil').textContent = mM;
+  $('k-motor').textContent = tM;
+  $('k-puncak').textContent = puncak && puncak.masuk > 0 ? puncak.jam : '—';
+  $('k-rata').textContent = 'rata-rata ' + (H.length ? (totMasuk / H.length).toFixed(1) : '0') + ' / hari';
+
+  drawHari(H);
+  drawKomposisi(mM, tM);
+  drawJam(J);
+  renderTabel(H);
+}
+
+function buatChart(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  Chart.defaults.font.family = '"Segoe UI", system-ui, Arial, sans-serif';
+  Chart.defaults.color = WARNA.teks;
+  charts[id] = new Chart($(id), cfg);
+}
+
+function drawHari(H) {
+  buatChart('cHari', {
+    type: 'bar',
+    data: {
+      labels: H.map(x => x.tgl.slice(0, 5)),
+      datasets: [
+        { label: 'Mobil', data: H.map(x => x.mobilMasuk), backgroundColor: WARNA.mobil, borderRadius: 6 },
+        { label: 'Motor', data: H.map(x => x.motorMasuk), backgroundColor: WARNA.motor, borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { stacked: true, grid: { display: false } },
+        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: WARNA.grid } }
+      },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+}
+
+function drawKomposisi(mobil, motor) {
+  buatChart('cKomp', {
+    type: 'doughnut',
+    data: {
+      labels: ['Mobil', 'Motor'],
+      datasets: [{ data: [mobil, motor], backgroundColor: [WARNA.mobil, WARNA.motor], borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '62%',
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+}
+
+function drawJam(J) {
+  buatChart('cJam', {
+    type: 'line',
+    data: {
+      labels: J.map(x => x.jam),
+      datasets: [
+        { label: 'Masuk', data: J.map(x => x.masuk), borderColor: WARNA.mobil, backgroundColor: '#2b6cb022', fill: true, tension: .35, pointRadius: 3 },
+        { label: 'Keluar', data: J.map(x => x.keluar), borderColor: WARNA.keluar, backgroundColor: '#1f7a5722', fill: true, tension: .35, pointRadius: 3 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: WARNA.grid } }
+      },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+}
+
+function renderTabel(H) {
+  if (!H.length) {
+    $('tbl').innerHTML = '<tr><td colspan="6" class="empty">Tidak ada data pada periode ini</td></tr>';
+    $('tblFoot').innerHTML = '';
+    return;
+  }
+  $('tbl').innerHTML = H.map(x => `
+    <tr>
+      <td>${x.tgl}</td>
+      <td>${x.mobilMasuk}</td>
+      <td>${x.motorMasuk}</td>
+      <td>${x.mobilKeluar}</td>
+      <td>${x.motorKeluar}</td>
+      <td>${x.mobilMasuk + x.motorMasuk}</td>
+    </tr>`).join('');
+
+  const s = k => H.reduce((t, x) => t + x[k], 0);
+  $('tblFoot').innerHTML = `
+    <tr>
+      <td>Total</td>
+      <td>${s('mobilMasuk')}</td>
+      <td>${s('motorMasuk')}</td>
+      <td>${s('mobilKeluar')}</td>
+      <td>${s('motorKeluar')}</td>
+      <td>${s('mobilMasuk') + s('motorMasuk')}</td>
+    </tr>`;
+}
+
+function unduhCSV() {
+  if (!dataHari.length) return;
+  const baris = [['Tanggal', 'Mobil Masuk', 'Motor Masuk', 'Mobil Keluar', 'Motor Keluar', 'Total Masuk']];
+  dataHari.forEach(x => baris.push([x.tgl, x.mobilMasuk, x.motorMasuk, x.mobilKeluar, x.motorKeluar, x.mobilMasuk + x.motorMasuk]));
+  const csv = baris.map(r => r.join(';')).join('\n');
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'rekap-kendaraan.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* INIT: tampilkan 7 hari terakhir */
+setRange('7');
+</script>
+</body>
+</html>
