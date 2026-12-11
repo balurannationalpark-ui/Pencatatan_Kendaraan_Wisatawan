@@ -133,7 +133,6 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
 </div>
 
 <!-- Daftar kamera & alamat stream diambil dari situs Live CCTV, jadi cukup diubah di sana -->
-<script src="https://balurannationalpark-ui.github.io/live-wisata-baluran/assets/vendor/hls.min.js"></script>
 <script>
 /* ===== PANEL LIVE CCTV ===== */
 (function () {
@@ -155,20 +154,22 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
       box.querySelector('small').textContent = c.area || '';
       box.querySelector('.name span').textContent = c.name;
       grid.appendChild(box);
-      const url = base + '/api/stream.m3u8?src=' + encodeURIComponent(c.src) + '&mp4';
+      const url = base + '/api/stream.mp4?src=' + encodeURIComponent(c.src);
       setTimeout(() => putar(box, url), i * 1200);
     });
   }
 
+  // Panel TV memutar MP4 langsung dari go2rtc (satu koneksi panjang, lebih tahan lewat tunnel)
   function putar(box, url) {
     const old = box.querySelector('video');
-    if (old) { if (old._hls) old._hls.destroy(); old.remove(); }
+    if (old) { clearInterval(old._jaga); old.removeAttribute('src'); old.load(); old.remove(); }
     const v = document.createElement('video');
     v.muted = true; v.autoplay = true; v.playsInline = true;
     box.insertBefore(v, box.firstChild);
-    let gagal = false;
+    let gagal = false, terakhir = -1, diam = 0;
     const ulang = () => {
       if (gagal) return; gagal = true;
+      clearInterval(v._jaga);
       box.classList.add('off');
       box.querySelector('.tag').textContent = 'TERPUTUS';
       box.querySelector('.msg').textContent = 'Menyambungkan ulang…';
@@ -179,19 +180,14 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
       box.querySelector('.tag').textContent = 'LIVE';
       box.querySelector('.msg').textContent = '';
     });
-    if (window.Hls && Hls.isSupported()) {
-      const h = new Hls({ liveDurationInfinity: true });
-      v._hls = h;
-      let coba = 0;
-      h.on(Hls.Events.ERROR, (e, d) => {
-        if (!d.fatal) return;
-        if (coba++ < 2 && d.type === Hls.ErrorTypes.MEDIA_ERROR) { h.recoverMediaError(); return; }
-        h.destroy(); v._hls = null; ulang();
-      });
-      h.loadSource(url); h.attachMedia(v);
-    } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
-      v.src = url; v.addEventListener('error', ulang);
-    } else { ulang(); }
+    v.addEventListener('error', ulang);
+    v.addEventListener('ended', ulang);
+    // Sambung ulang bila video macet lebih dari 20 detik
+    v._jaga = setInterval(() => {
+      if (document.hidden) return;
+      if (v.currentTime === terakhir) { if ((diam += 5) >= 20) ulang(); } else { diam = 0; terakhir = v.currentTime; }
+    }, 5000);
+    v.src = url;
     v.play().catch(() => {});
   }
 
@@ -207,7 +203,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
 
   // Muat ulang panel tiap 30 menit agar mengikuti perubahan kamera/alamat
   setInterval(() => {
-    grid.querySelectorAll('video').forEach(v => { if (v._hls) v._hls.destroy(); });
+    grid.querySelectorAll('video').forEach(v => { clearInterval(v._jaga); v.removeAttribute('src'); v.load(); });
     window.CCTV_CONFIG = null;
     muatConfig();
   }, 30 * 60 * 1000);
