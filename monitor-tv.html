@@ -20,7 +20,7 @@ body{
              linear-gradient(160deg,var(--bg1),var(--bg2));
   overflow:hidden;
 }
-.screen{height:100vh;padding:28px 36px;display:grid;grid-template-rows:auto auto minmax(0,1fr) minmax(0,1.15fr) auto;gap:22px}
+.screen{height:100vh;padding:28px 36px;display:grid;grid-template-rows:auto auto 1fr auto;gap:22px}
 
 /* HEADER */
 .top{display:flex;align-items:center;justify-content:space-between;gap:24px}
@@ -58,20 +58,6 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
 .badge.mobil{background:#6aaef022;color:var(--sky)}
 .badge.motor{background:#f0b34a22;color:var(--amber)}
 .empty{color:var(--muted);font-style:italic;text-align:center;padding:40px 0!important}
-
-/* CCTV */
-.cctv{min-height:0}
-.cctv-grid{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:14px}
-.cam{position:relative;border-radius:14px;overflow:hidden;background:#0a1712;border:1px solid var(--line);min-height:0}
-.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
-.cam .tag{position:absolute;left:10px;top:10px;z-index:2;display:flex;align-items:center;gap:7px;background:#2e9b4f;color:#fff;font-size:12px;font-weight:800;letter-spacing:.6px;padding:3px 10px;border-radius:999px}
-.cam .tag::before{content:"";width:8px;height:8px;border-radius:50%;background:#ff2b2b;box-shadow:0 0 0 1.5px #fff;animation:kedip 1.4s infinite}
-.cam.off .tag{background:#b23a3a}
-.cam.off .tag::before{display:none}
-.cam .name{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:22px 12px 9px;background:linear-gradient(transparent,#000c);font-size:16px;font-weight:700}
-.cam .name small{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
-.cam .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-style:italic;font-size:15px}
-@keyframes kedip{0%,100%{opacity:1}50%{opacity:.3}}
 
 /* FOOTER */
 .foot{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);letter-spacing:.3px}
@@ -120,11 +106,6 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
     </div>
   </section>
 
-  <section class="panel cctv">
-    <h2>Live CCTV <span id="cnt-cctv">memuat…</span></h2>
-    <div class="cctv-grid" id="cctv-grid"></div>
-  </section>
-
   <footer class="foot">
     <span id="status" class="ok">Terhubung</span>
     <span>Diperbarui <b id="upd">—</b> · refresh otomatis tiap 60 detik</span>
@@ -132,83 +113,6 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
 
 </div>
 
-<!-- Daftar kamera & alamat stream diambil dari situs Live CCTV, jadi cukup diubah di sana -->
-<script>
-/* ===== PANEL LIVE CCTV ===== */
-(function () {
-  const CCTV_SITE = 'https://balurannationalpark-ui.github.io/live-wisata-baluran/';
-  const grid = document.getElementById('cctv-grid');
-  const info = document.getElementById('cnt-cctv');
-
-  function mulai() {
-    const cfg = window.CCTV_CONFIG;
-    if (!cfg) { info.textContent = 'gagal memuat daftar kamera'; return; }
-    const base = String(cfg.go2rtcBase || '').replace(/\/+$/, '');
-    const cams = (cfg.cameras || []).filter(c => c.type === 'go2rtc' && c.src && (c.status || 'online') === 'online');
-    info.textContent = cams.length + ' kamera';
-    grid.innerHTML = '';
-    cams.forEach((c, i) => {
-      const box = document.createElement('div');
-      box.className = 'cam';
-      box.innerHTML = '<div class="msg">Menyambungkan…</div><span class="tag">LIVE</span><div class="name"><small></small><span></span></div>';
-      box.querySelector('small').textContent = c.area || '';
-      box.querySelector('.name span').textContent = c.name;
-      grid.appendChild(box);
-      const url = base + '/api/stream.mp4?src=' + encodeURIComponent(c.src);
-      setTimeout(() => putar(box, url), i * 1200);
-    });
-  }
-
-  // Panel TV memutar MP4 langsung dari go2rtc (satu koneksi panjang, lebih tahan lewat tunnel)
-  function putar(box, url) {
-    const old = box.querySelector('video');
-    if (old) { clearInterval(old._jaga); old.removeAttribute('src'); old.load(); old.remove(); }
-    const v = document.createElement('video');
-    v.muted = true; v.autoplay = true; v.playsInline = true;
-    box.insertBefore(v, box.firstChild);
-    let gagal = false, terakhir = -1, diam = 0;
-    const ulang = () => {
-      if (gagal) return; gagal = true;
-      clearInterval(v._jaga);
-      box.classList.add('off');
-      box.querySelector('.tag').textContent = 'TERPUTUS';
-      box.querySelector('.msg').textContent = 'Menyambungkan ulang…';
-      setTimeout(() => putar(box, url), 15000);
-    };
-    v.addEventListener('playing', () => {
-      box.classList.remove('off');
-      box.querySelector('.tag').textContent = 'LIVE';
-      box.querySelector('.msg').textContent = '';
-    });
-    v.addEventListener('error', ulang);
-    v.addEventListener('ended', ulang);
-    // Sambung ulang bila video macet lebih dari 20 detik
-    v._jaga = setInterval(() => {
-      if (document.hidden) return;
-      if (v.currentTime === terakhir) { if ((diam += 5) >= 20) ulang(); } else { diam = 0; terakhir = v.currentTime; }
-    }, 5000);
-    v.src = url;
-    v.play().catch(() => {});
-  }
-
-  // Ambil config.js terbaru dari situs Live CCTV (alamat tunnel bisa berubah)
-  function muatConfig() {
-    const s = document.createElement('script');
-    s.src = CCTV_SITE + 'config.js?t=' + Date.now();
-    s.onload = mulai;
-    s.onerror = () => { info.textContent = 'gagal memuat daftar kamera'; };
-    document.body.appendChild(s);
-  }
-  muatConfig();
-
-  // Muat ulang panel tiap 30 menit agar mengikuti perubahan kamera/alamat
-  setInterval(() => {
-    grid.querySelectorAll('video').forEach(v => { clearInterval(v._jaga); v.removeAttribute('src'); v.load(); });
-    window.CCTV_CONFIG = null;
-    muatConfig();
-  }, 30 * 60 * 1000);
-})();
-</script>
 <script>
 /* GANTI dengan URL Web App yang sama dengan index.html */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwJ79R_vGHKPXoihoxCvp1TuQlXmkgm_MLjDLokp97gXzdx-vhZ5m4sz6QYA5K0CWs7Ag/exec';
