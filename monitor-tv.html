@@ -44,7 +44,7 @@ body{
 .kpi.out .num{color:var(--amber)}
 
 /* MAIN */
-.main{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;min-height:0}
+.main{display:grid;grid-template-columns:1fr 1.25fr;gap:18px;min-height:0}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 24px;display:flex;flex-direction:column;min-height:0}
 .panel h2{margin:0 0 12px;font-size:15px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:700;display:flex;justify-content:space-between;align-items:center}
 .panel h2 span{font-weight:500;text-transform:none;letter-spacing:0;font-size:14px}
@@ -59,10 +59,13 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
 .badge.motor{background:#f0b34a22;color:var(--amber)}
 .empty{color:var(--muted);font-style:italic;text-align:center;padding:40px 0!important}
 
-/* DUA DIAGRAM */
+/* KOLOM KANAN: dua panel bertumpuk */
+.stack{display:flex;flex-direction:column;gap:18px;min-height:0}
+.stack > .panel{flex:1 1 0;min-height:0}
+
+/* MOBIL & MOTOR BERSEBELAHAN */
 .chart2{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .mini{flex:1;min-height:0;display:flex;flex-direction:column}
-.mt{font-size:14px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 
 /* FOOTER */
 .foot{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);letter-spacing:.3px}
@@ -105,16 +108,16 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
       </div>
     </div>
 
-    <div class="panel">
-      <h2>Kendaraan 7 hari terakhir <span>masuk per hari</span></h2>
-      <div class="chart2">
-        <div class="mini">
-          <div class="mt">Mobil</div>
-          <div class="chart"><canvas id="cMobil"></canvas></div>
-        </div>
-        <div class="mini">
-          <div class="mt">Motor</div>
-          <div class="chart"><canvas id="cMotor"></canvas></div>
+    <div class="stack">
+      <div class="panel">
+        <h2>Pola lalu lintas hari ini <span>masuk & keluar per jam</span></h2>
+        <div class="chart"><canvas id="cLalin"></canvas></div>
+      </div>
+      <div class="panel">
+        <h2>Kendaraan 7 hari terakhir <span>masuk per hari</span></h2>
+        <div class="chart2">
+          <div class="mini"><div class="chart"><canvas id="cMobil"></canvas></div></div>
+          <div class="mini"><div class="chart"><canvas id="cMotor"></canvas></div></div>
         </div>
       </div>
     </div>
@@ -136,7 +139,7 @@ const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const idOf  = v => { const [y, m, d] = v.split('-'); return d + '/' + m + '/' + y; };
-let chartMobil = null, chartMotor = null;
+let chartMobil = null, chartMotor = null, chartLalin = null;
 
 function api(fn, args) {
   const q = new URLSearchParams(Object.assign({ fn: fn }, args || {}));
@@ -178,9 +181,8 @@ function muat() {
 }
 
 function isiKPI(d) {
-  const dalamM = d.mobilDalam, dalamT = d.motorDalam;
   $('k-dalam').textContent = d.totalDalam;
-  $('k-dalam-sub').textContent = 'mobil ' + dalamM + ' · motor ' + dalamT;
+  $('k-dalam-sub').textContent = 'mobil ' + d.mobilDalam + ' · motor ' + d.motorDalam;
   $('k-masuk').textContent = d.totalMasuk;
   $('k-masuk-sub').textContent = 'mobil ' + d.mobilMasuk + ' · motor ' + d.motorMasuk;
   $('k-keluar').textContent = d.totalKeluar;
@@ -197,42 +199,86 @@ function isiDalam(a) {
     : '<tr><td colspan="3" class="empty">Tidak ada kendaraan di dalam</td></tr>';
 }
 
-function gambarHari(H) {
+/* Pengaturan grafik bersama: legenda di atas, grid tipis, font besar untuk TV */
+function opsiUmum() {
   Chart.defaults.font.family = '"Segoe UI", system-ui, Arial, sans-serif';
-  Chart.defaults.color = '#9fc2b2';
+  Chart.defaults.color = '#cfe6da';
+  return {
+    responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
+    interaction: { mode: 'index', intersect: false },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 14 } } },
+      y: { beginAtZero: true, ticks: { precision: 0, font: { size: 13 } }, grid: { color: '#ffffff1a' } }
+    },
+    plugins: {
+      legend: { position: 'top', labels: { boxWidth: 18, boxHeight: 18, font: { size: 15 } } }
+    }
+  };
+}
+
+/* Diagram batang 7 hari: mobil dan motor dibuat terpisah, bersebelahan */
+function gambarHari(H) {
   const labels = H.map(x => x.tgl.slice(0, 5));
 
-  const buat = (canvasId, nama, warna, nilai, lama) => {
+  const buat = (canvasId, nama, kunci, warna, lama) => {
     const data = {
       labels: labels,
       datasets: [{
         label: nama,
-        data: nilai,
-        backgroundColor: warna,
+        data: H.map(x => x[kunci]),
+        backgroundColor: warna + '99',
+        borderColor: warna,
+        borderWidth: 1.5,
         borderRadius: 6,
         maxBarThickness: 34,
-        categoryPercentage: 0.55,
+        categoryPercentage: 0.6,
         barPercentage: 0.9
       }]
-    };
-    const opsi = {
-      responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
-      scales: {
-        x: { grid: { display: false }, ticks: { font: { size: 14 } } },
-        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 13 } }, grid: { color: '#ffffff14' } }
-      },
-      plugins: { legend: { display: false } }
     };
     if (lama) {
       lama.data = data;
       lama.update();
       return lama;
     }
-    return new Chart($(canvasId), { type: 'bar', data: data, options: opsi });
+    return new Chart($(canvasId), { type: 'bar', data: data, options: opsiUmum() });
   };
 
-  chartMobil = buat('cMobil', 'Mobil', '#6aaef0', H.map(x => x.mobilMasuk), chartMobil);
-  chartMotor = buat('cMotor', 'Motor', '#f0b34a', H.map(x => x.motorMasuk), chartMotor);
+  chartMobil = buat('cMobil', 'Mobil Masuk', 'mobilMasuk', '#2f8f5b', chartMobil);
+  chartMotor = buat('cMotor', 'Motor Masuk', 'motorMasuk', '#f0a92e', chartMotor);
+}
+
+/* Pola lalu lintas hari ini: masuk dan keluar per jam, garis halus dengan area */
+function gambarLalin(a) {
+  const peta = {};
+  a.forEach(x => { peta[x.jam] = { masuk: x.mi + x.ti, keluar: x.mk + x.tk }; });
+  const jamAngka = Object.keys(peta).map(k => parseInt(k, 10));
+  const labels = [], masuk = [], keluar = [];
+  if (jamAngka.length) {
+    const awal = Math.min(...jamAngka), akhir = Math.max(...jamAngka);
+    for (let h = awal; h <= akhir; h++) {
+      const k = pad(h) + ':00';
+      labels.push(k);
+      masuk.push(peta[k] ? peta[k].masuk : 0);
+      keluar.push(peta[k] ? peta[k].keluar : 0);
+    }
+  }
+  const garis = (nama, nilai, warna) => ({
+    label: nama, data: nilai,
+    borderColor: warna, backgroundColor: warna + '22',
+    fill: true, tension: 0.4, borderWidth: 3,
+    pointRadius: 5, pointHoverRadius: 7,
+    pointBackgroundColor: '#06231a', pointBorderColor: warna, pointBorderWidth: 2
+  });
+  const data = {
+    labels: labels,
+    datasets: [garis('Masuk', masuk, '#2f8f5b'), garis('Keluar', keluar, '#e5483b')]
+  };
+  if (chartLalin) {
+    chartLalin.data = data;
+    chartLalin.update();
+  } else {
+    chartLalin = new Chart($('cLalin'), { type: 'line', data: data, options: opsiUmum() });
+  }
 }
 
 /* Jam di layar */
@@ -242,7 +288,7 @@ function jamTV() {
   $('tgl').textContent = n.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/* KPI "jam tersibuk" dihitung dari perJam hari ini */
+/* KPI jam tersibuk dan grafik pola lalu lintas, dari data perJam hari ini */
 function muatPuncak() {
   const now = new Date();
   api('perJam', { tgl: idOf(isoOf(now)) }).then(a => {
@@ -250,6 +296,7 @@ function muatPuncak() {
     a.forEach(x => { const t = x.mi + x.ti; if (t > 0 && (!best || t > best.t)) best = { jam: x.jam, t: t }; });
     $('k-puncak').textContent = best ? best.jam : '—';
     $('k-puncak-sub').textContent = best ? best.t + ' kendaraan masuk' : 'belum ada data';
+    gambarLalin(a);
   }).catch(() => {});
 }
 
