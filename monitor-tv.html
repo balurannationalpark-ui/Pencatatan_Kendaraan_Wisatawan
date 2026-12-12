@@ -110,15 +110,12 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
 
     <div class="stack">
       <div class="panel">
-        <h2>Pola lalu lintas hari ini <span>masuk & keluar per jam</span></h2>
-        <div class="chart"><canvas id="cLalin"></canvas></div>
+        <h2>Kendaraan 7 hari terakhir <span>masuk per hari</span></h2>
+        <div class="chart"><canvas id="cHari"></canvas></div>
       </div>
       <div class="panel">
-        <h2>Kendaraan 7 hari terakhir <span>masuk per hari</span></h2>
-        <div class="chart2">
-          <div class="mini"><div class="chart"><canvas id="cMobil"></canvas></div></div>
-          <div class="mini"><div class="chart"><canvas id="cMotor"></canvas></div></div>
-        </div>
+        <h2>Pola lalu lintas hari ini <span>masuk & keluar per jam</span></h2>
+        <div class="chart"><canvas id="cLalin"></canvas></div>
       </div>
     </div>
   </section>
@@ -139,7 +136,7 @@ const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const idOf  = v => { const [y, m, d] = v.split('-'); return d + '/' + m + '/' + y; };
-let chartMobil = null, chartMotor = null, chartLalin = null;
+let chartHari = null, chartLalin = null;
 
 function api(fn, args) {
   const q = new URLSearchParams(Object.assign({ fn: fn }, args || {}));
@@ -207,7 +204,7 @@ function opsiUmum() {
     responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
     interaction: { mode: 'index', intersect: false },
     scales: {
-      x: { grid: { display: false }, ticks: { font: { size: 14 } } },
+      x: { grid: { display: false }, ticks: { font: { size: 13 }, maxRotation: 30, autoSkip: false } },
       y: { beginAtZero: true, ticks: { precision: 0, font: { size: 13 } }, grid: { color: '#ffffff1a' } }
     },
     plugins: {
@@ -217,34 +214,37 @@ function opsiUmum() {
 }
 
 /* Diagram batang 7 hari: mobil dan motor dibuat terpisah, bersebelahan */
+/* Tanggal dd/MM/yyyy menjadi "11 Desember 2026" */
+const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+function labelTanggal(t) {
+  const [d, m, y] = String(t).split('/');
+  return Number(d) + ' ' + BULAN[Number(m) - 1] + ' ' + y;
+}
+
 function gambarHari(H) {
-  const labels = H.map(x => x.tgl.slice(0, 5));
-
-  const buat = (canvasId, nama, kunci, warna, lama) => {
-    const data = {
-      labels: labels,
-      datasets: [{
-        label: nama,
-        data: H.map(x => x[kunci]),
-        backgroundColor: warna + '99',
-        borderColor: warna,
-        borderWidth: 1.5,
-        borderRadius: 6,
-        maxBarThickness: 34,
-        categoryPercentage: 0.6,
-        barPercentage: 0.9
-      }]
-    };
-    if (lama) {
-      lama.data = data;
-      lama.update();
-      return lama;
-    }
-    return new Chart($(canvasId), { type: 'bar', data: data, options: opsiUmum() });
+  const data = {
+    labels: H.map(x => labelTanggal(x.tgl)),
+    datasets: [
+      {
+        label: 'Mobil Masuk',
+        data: H.map(x => x.mobilMasuk),
+        backgroundColor: '#2f8f5b99', borderColor: '#2f8f5b', borderWidth: 1.5,
+        borderRadius: 6, categoryPercentage: 0.6, barPercentage: 1.0
+      },
+      {
+        label: 'Motor Masuk',
+        data: H.map(x => x.motorMasuk),
+        backgroundColor: '#f0a92e99', borderColor: '#f0a92e', borderWidth: 1.5,
+        borderRadius: 6, categoryPercentage: 0.6, barPercentage: 1.0
+      }
+    ]
   };
-
-  chartMobil = buat('cMobil', 'Mobil Masuk', 'mobilMasuk', '#2f8f5b', chartMobil);
-  chartMotor = buat('cMotor', 'Motor Masuk', 'motorMasuk', '#f0a92e', chartMotor);
+  if (chartHari) {
+    chartHari.data = data;
+    chartHari.update();
+  } else {
+    chartHari = new Chart($('cHari'), { type: 'bar', data: data, options: opsiUmum() });
+  }
 }
 
 /* Pola lalu lintas hari ini: masuk dan keluar per jam, garis halus dengan area */
